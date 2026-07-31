@@ -27,9 +27,20 @@ O AutoHome foi criado para ajudar jogadores que usam um comando de home em servi
 | Comando | Função |
 | --- | --- |
 | `F6` | Ativa ou desativa o mod. |
-| `/status` | Mostra o estado atual do AutoHome e alterna entre ativado/desativado. |
+| `/status` | Alterna o estado do AutoHome e mostra o status atual. |
+| `/autohome` | Exibe o menu de uso do comando. |
 | `/autohome <nome>` | Define o nome da home a ser usada. Exemplo: `/autohome casa`. |
 | `/autohome distance <blocos>` | Define o limite de teleporte em blocos. Exemplo: `/autohome distance 20`. |
+| `/autohome status` | Mostra o estado atual do mod de forma explícita. |
+
+### Exemplos
+
+```text
+/status
+/autohome casa
+/autohome distance 20
+/autohome status
+```
 
 ## Tecla configurável
 
