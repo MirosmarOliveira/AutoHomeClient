@@ -1,6 +1,7 @@
 package br.com.mirosmaroliveira.autohome;
 
 import br.com.mirosmaroliveira.autohome.license.LicenseManager;
+import br.com.mirosmaroliveira.autohome.license.LicenseStatus;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -315,6 +316,18 @@ public final class AutoHomeClient implements ClientModInitializer {
                                                         sendMessage(String.format(java.util.Locale.US, "HUD opacidade ajustada para %.2f.", a));
                                                         return 1;
                                                     }))))
+                            // ── Comando para ver UUID ─────────────────────────────────
+                            .then(ClientCommandManager.literal("uuid")
+                                    .executes(context -> {
+                                        MinecraftClient c = MinecraftClient.getInstance();
+                                        if (c.getSession() != null) {
+                                            sendMessage("Seu Minecraft UUID: " + c.getSession().getUuidOrNull());
+                                            sendMessage("Seu Minecraft Name: " + c.getSession().getUsername());
+                                        } else {
+                                            sendMessage("Não foi possível recuperar a sessão do Minecraft.");
+                                        }
+                                        return 1;
+                                    }))
                             // ── Comandos de Restart ──────────────────────────────────
                             .then(ClientCommandManager.literal("restart")
                                     .then(ClientCommandManager.literal("list")
@@ -465,24 +478,14 @@ public final class AutoHomeClient implements ClientModInitializer {
 
             // ── Licença: status e tempo restante ────────────────────────
             boolean licenseValid = LicenseManager.isValid();
-            String licStatusStr;
-            int licStatusColor;
-            String timeRemainingStr = "";
-            if (licenseValid) {
-                licStatusStr = "✅ Licença válida. Mod ativo.";
-                licStatusColor = 0xFF22C55E;
-                timeRemainingStr = LicenseManager.formatTimeRemaining();
-            } else {
-                licStatusStr = "⚠ " + LicenseManager.getStatus().name();
-                licStatusColor = 0xFFEF4444;
-            }
+            String licStatusStr = formatLicenseStatusForHud(LicenseManager.getStatus());
+            int licStatusColor = licenseValid ? 0xFF22C55E : 0xFFEF4444;
+            String timeRemainingStr = LicenseManager.formatTimeRemaining();
 
             Text header = Text.literal("🏠 AutoHome 🏠").copy().setStyle(Style.EMPTY.withColor(0xFF60A5FA));
             Text authorLine = Text.literal("Criado por Mirosmar Oliveira").copy().setStyle(Style.EMPTY.withColor(0xFF94A3B8));
-            Text licenseLine = Text.literal(licStatusStr).copy().setStyle(Style.EMPTY.withColor(licStatusColor));
-            Text timeLine = licenseValid
-                    ? Text.literal("⏱ Restante: " + timeRemainingStr).copy().setStyle(Style.EMPTY.withColor(0xFFFBBF24))
-                    : null;
+            Text licenseLine = Text.literal("Licença: " + licStatusStr).copy().setStyle(Style.EMPTY.withColor(licStatusColor));
+            Text timeLine = Text.literal("Duração: " + timeRemainingStr).copy().setStyle(Style.EMPTY.withColor(0xFFFBBF24));
             Text homeLine = Text.literal("Home: " + config.homeName).copy().setStyle(Style.EMPTY.withColor(0xFF93C5FD));
             Text statusLine = Text.literal("Status: " + status).copy().setStyle(Style.EMPTY.withColor(statusColor));
             Text reconnectLine = Text.literal("Reconnect: " + reconnectStatus).copy().setStyle(Style.EMPTY.withColor(reconnectColor));
@@ -498,7 +501,7 @@ public final class AutoHomeClient implements ClientModInitializer {
             int contentWidth = client.textRenderer.getWidth(header);
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(authorLine));
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(licenseLine));
-            if (timeLine != null) contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(timeLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(timeLine));
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(homeLine));
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(statusLine));
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(reconnectLine));
@@ -506,7 +509,7 @@ public final class AutoHomeClient implements ClientModInitializer {
             contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(hintLine));
 
             int boxW = contentWidth + padding * 2 + 10;
-            int numLines = timeLine != null ? 8 : 7; // header + author + license + [time] + home + status + reconnect + limit + hint = 9 or 8, mas header já conta
+            int numLines = 9;
             int boxH = headerHeight + spacing + (numLines) * lineHeight + padding * 2 + (lineHeight / 2);
 
             int x = config.hudX;
@@ -566,10 +569,8 @@ public final class AutoHomeClient implements ClientModInitializer {
             // Licença
             drawContext.drawTextWithShadow(client.textRenderer, licenseLine, txi, tyi, licStatusColor);
             tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
-            if (timeLine != null) {
-                drawContext.drawTextWithShadow(client.textRenderer, timeLine, txi, tyi, 0xFFFBBF24);
-                tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
-            }
+            drawContext.drawTextWithShadow(client.textRenderer, timeLine, txi, tyi, 0xFFFBBF24);
+            tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
 
             drawContext.drawTextWithShadow(client.textRenderer, homeLine, txi, tyi, 0xFFBFDBFE);
             tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
@@ -716,6 +717,19 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static String getHudText() {
         return "[AutoHome] " + (config.enabled ? "ATIVADO" : "DESATIVADO")
                 + " | Home: /home " + config.homeName;
+    }
+
+    private static String formatLicenseStatusForHud(LicenseStatus status) {
+        return switch (status) {
+            case ACTIVE -> "ativa";
+            case EXPIRED -> "expirada";
+            case REVOKED -> "revogada";
+            case SUSPENDED -> "suspensa";
+            case ACCOUNT_MISMATCH -> "conta diferente";
+            case INVALID -> "inválida";
+            case PENDING -> "pendente";
+            default -> "desconhecida";
+        };
     }
 
     private static String format(double value) {

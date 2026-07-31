@@ -118,12 +118,13 @@ public final class LicenseManager {
     }
 
     /**
-     * Formata o tempo restante da licença como "Xm Xd Xh" para o HUD.
+     * Formata o tempo restante da licença como "Xm Xd Xh Xmin" para o HUD.
      * Retorna "Sem prazo" se não houver data de expiração.
      */
     public static String formatTimeRemaining() {
         String exp = expiresAt.get();
         if (exp == null || exp.isBlank()) return "Sem prazo";
+
         try {
             LocalDateTime expTime = LocalDateTime.parse(exp.replace("Z", "")).atOffset(ZoneOffset.UTC)
                     .toLocalDateTime();
@@ -131,14 +132,13 @@ public final class LicenseManager {
 
             if (expTime.isBefore(now)) return "Expirada";
 
-            long totalHours = ChronoUnit.HOURS.between(now, expTime);
-            long months = totalHours / (30 * 24);
-            long days = (totalHours % (30 * 24)) / 24;
-            long hours = totalHours % 24;
+            long totalMinutes = ChronoUnit.MINUTES.between(now, expTime);
+            long months = totalMinutes / (30L * 24L * 60L);
+            long days = (totalMinutes % (30L * 24L * 60L)) / (24L * 60L);
+            long hours = (totalMinutes % (24L * 60L)) / 60L;
+            long minutes = totalMinutes % 60L;
 
-            if (months > 0) return months + "m " + days + "d " + hours + "h";
-            if (days > 0) return days + "d " + hours + "h";
-            return hours + "h";
+            return months + "m " + days + "d " + hours + "h " + minutes + "min";
         } catch (DateTimeParseException e) {
             return "?";
         }
