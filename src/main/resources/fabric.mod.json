@@ -10,6 +10,7 @@
   "contact": {
     "homepage": "https://mirosmaroliveira.github.io/me/"
   },
+  "icon": "assets/icon.svg",
   "license": "MIT",
   "environment": "client",
   "entrypoints": {

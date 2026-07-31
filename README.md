@@ -36,24 +36,48 @@ O AutoHome foi criado para ajudar jogadores que usam um comando de home em servi
 | `/autohome hud hide` | Esconde o HUD. |
 | `/autohome hud x <valor>` | Ajusta a posição horizontal do HUD. |
 | `/autohome hud y <valor>` | Ajusta a posição vertical do HUD. |
-| `/autohome hud reset` | Restaura a posição padrão do HUD. |
+| `/autohome hud scale <valor>` | Ajusta o tamanho do HUD. Valor entre 0.5 e 3.0. |
+| `/autohome hud opacity <valor>` | Ajusta a transparência do HUD. Valor entre 0.1 e 1.0. |
+| `/autohome hud reset` | Restaura a posição padrão, escala e opacidade do HUD. |
+
+### Como usar os comandos de HUD
+
+- `/autohome hud scale 1.5` → aumenta o tamanho do HUD para 150%.
+- `/autohome hud opacity 0.5` → deixa o HUD meio transparente.
+- `/autohome hud opacity 0.3` → deixa o HUD bem transparente.
+- `/autohome hud opacity 1.0` → deixa o HUD totalmente opaco.
+- `/autohome hud show` → mantém o HUD visível.
+- `/autohome hud hide` → esconde o HUD.
 
 ### Exemplos
 
 ```text
-/status
-/autohome casa
-/autohome distance 20
+/autohome
 /autohome status
+/autohome home casa
+/autohome distance 20
+/autohome hud toggle
+/autohome hud show
+/autohome hud hide
+/autohome hud x 50
+/autohome hud y 40
+/autohome hud scale 1.5
+/autohome hud opacity 0.5
+/autohome hud reset
 ```
 
-## Tecla configurável
+## Teclas configuráveis
 
-A tecla `F6` aparece em:
+As teclas padrão aparecem em:
 
 - Opções → Controles → Teclas
 
-Você pode trocar a tecla a qualquer momento pela interface do jogo.
+Teclas padrão:
+
+- `F6` para ativar/desativar o mod.
+- `H` para mostrar/esconder o HUD.
+
+Você pode trocar qualquer uma dessas teclas na interface de controles do jogo.
 
 ## Configuração
 

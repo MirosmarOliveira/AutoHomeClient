@@ -18,7 +18,9 @@ public final class AutoHomeConfig {
     public boolean hudEnabled = true;
     public boolean hudVisible = true;
     public int hudX = 5;
-    public int hudY = 5;
+    public int hudY = 35;
+    public double hudScale = 1.0;
+    public double hudOpacity = 0.85;
 
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
@@ -61,6 +63,12 @@ public final class AutoHomeConfig {
         }
         if (hudY < 0) {
             hudY = 5;
+        }
+        if (!Double.isFinite(hudScale) || hudScale < 0.5) {
+            hudScale = 1.0;
+        }
+        if (!Double.isFinite(hudOpacity) || hudOpacity <= 0.0 || hudOpacity > 1.0) {
+            hudOpacity = 0.85;
         }
     }
 }
