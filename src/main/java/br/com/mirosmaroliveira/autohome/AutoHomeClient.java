@@ -35,6 +35,8 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static double lastZ;
     private static boolean haveLastPosition;
     private static int cooldownTicks;
+    private static boolean pendingHomeTeleport;
+    private static int pendingHomeTicks;
     private static final double DEFAULT_LOBBY_X = -41.0;
     private static final double DEFAULT_LOBBY_Y = 48.0;
     private static final double DEFAULT_LOBBY_Z = 0.0;
@@ -262,10 +264,18 @@ public final class AutoHomeClient implements ClientModInitializer {
                 toggleReconnect();
             }
 
+            if (pendingHomeTicks > 0) {
+                pendingHomeTicks--;
+            }
+
             if (client.player == null || client.world == null) {
                 haveLastPosition = false;
-                cooldownTicks = 0;
                 return;
+            }
+
+            if (pendingHomeTicks == 0 && pendingHomeTeleport) {
+                sendHome(client);
+                pendingHomeTeleport = false;
             }
 
             if (cooldownTicks > 0) {
@@ -305,8 +315,10 @@ public final class AutoHomeClient implements ClientModInitializer {
             if (shouldTriggerLobbyReconnect(x, y, z, cooldownTicks, config.enabled)) {
                 if (config.reconnectEnabled) {
                     executeReconnectCommand(client);
+                    pendingHomeTeleport = true;
+                    pendingHomeTicks = 120; // 6 segundos
                 }
-                cooldownTicks = 40; // 2 segundos
+                cooldownTicks = 160; // 8 segundos de cooldown geral
             }
 
             setLastPosition(x, y, z);
