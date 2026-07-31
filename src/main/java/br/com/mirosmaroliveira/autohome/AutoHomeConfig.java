@@ -7,6 +7,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public final class AutoHomeConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("autohome.json");
@@ -38,6 +41,10 @@ public final class AutoHomeConfig {
      * Nunca é logado. Troque para o valor de producao quando necessario.
      */
     public String clientSecret = "ah-dev-secret-change-me-in-production";
+
+    // ── Prevenção de Kick no Reinício ──────────────────────────────────────
+    public List<String> restartTimes = new ArrayList<>(Arrays.asList("05:00", "17:00"));
+    public int restartDelayMinutes = 2;
 
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
@@ -119,6 +126,12 @@ public final class AutoHomeConfig {
         apiUrl = apiUrl.trim();
         if (clientSecret == null || clientSecret.isBlank()) {
             clientSecret = "ah-dev-secret-change-me-in-production";
+        }
+        if (restartTimes == null) {
+            restartTimes = new ArrayList<>(Arrays.asList("05:00", "17:00"));
+        }
+        if (restartDelayMinutes < 1) {
+            restartDelayMinutes = 2;
         }
     }
 }

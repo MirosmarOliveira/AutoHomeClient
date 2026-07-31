@@ -35,6 +35,7 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static double lastZ;
     private static boolean haveLastPosition;
     private static int cooldownTicks;
+    private static long lastRestartMsgTime = 0;
     private static final double DEFAULT_LOBBY_X = -41.0;
     private static final double DEFAULT_LOBBY_Y = 48.0;
     private static final double DEFAULT_LOBBY_Z = 0.0;
@@ -314,6 +315,52 @@ public final class AutoHomeClient implements ClientModInitializer {
                                                         sendMessage(String.format(java.util.Locale.US, "HUD opacidade ajustada para %.2f.", a));
                                                         return 1;
                                                     }))))
+                            // ── Comandos de Restart ──────────────────────────────────
+                            .then(ClientCommandManager.literal("restart")
+                                    .then(ClientCommandManager.literal("list")
+                                            .executes(context -> {
+                                                sendMessage("Horários de reinício: " + String.join(", ", config.restartTimes) + " (Atraso: " + config.restartDelayMinutes + " min)");
+                                                return 1;
+                                            }))
+                                    .then(ClientCommandManager.literal("delay")
+                                            .then(ClientCommandManager.argument("minutes", IntegerArgumentType.integer(1, 60))
+                                                    .executes(context -> {
+                                                        int min = IntegerArgumentType.getInteger(context, "minutes");
+                                                        config.restartDelayMinutes = min;
+                                                        config.save();
+                                                        sendMessage("Atraso pós-reinício ajustado para " + min + " minutos.");
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("add")
+                                            .then(ClientCommandManager.argument("time", StringArgumentType.word())
+                                                    .executes(context -> {
+                                                        String time = StringArgumentType.getString(context, "time");
+                                                        try {
+                                                            java.time.LocalTime.parse(time);
+                                                            if (!config.restartTimes.contains(time)) {
+                                                                config.restartTimes.add(time);
+                                                                config.save();
+                                                                sendMessage("Horário " + time + " adicionado.");
+                                                            } else {
+                                                                sendMessage("Horário " + time + " já existe.");
+                                                            }
+                                                        } catch (Exception e) {
+                                                            sendMessage("Formato inválido. Use HH:mm (ex: 05:00).");
+                                                        }
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("remove")
+                                            .then(ClientCommandManager.argument("time", StringArgumentType.word())
+                                                    .executes(context -> {
+                                                        String time = StringArgumentType.getString(context, "time");
+                                                        if (config.restartTimes.remove(time)) {
+                                                            config.save();
+                                                            sendMessage("Horário " + time + " removido.");
+                                                        } else {
+                                                            sendMessage("Horário " + time + " não encontrado.");
+                                                        }
+                                                        return 1;
+                                                    }))))
             );
         });
     }
@@ -372,20 +419,24 @@ public final class AutoHomeClient implements ClientModInitializer {
 
             // Uma mudança maior que o limite é considerada teleporte.
             // A referência é atualizada a cada tick, permitindo andar normalmente.
-            if (shouldTriggerReconnect(distanceSquared, thresholdSquared, cooldownTicks, config.enabled)) {
-                if (config.reconnectEnabled) {
-                    executeReconnectCommand(client);
-                }
-                sendHome(client);
-                cooldownTicks = 40; // 2 segundos
-            }
+            boolean triggeredReconnect = shouldTriggerReconnect(distanceSquared, thresholdSquared, cooldownTicks, config.enabled);
+            boolean triggeredLobby = !triggeredReconnect && shouldTriggerLobbyReconnect(x, y, z, cooldownTicks, config.enabled);
 
-            if (shouldTriggerLobbyReconnect(x, y, z, cooldownTicks, config.enabled)) {
-                if (config.reconnectEnabled) {
-                    executeReconnectCommand(client);
+            if (triggeredReconnect || triggeredLobby) {
+                if (isDuringRestartWindow()) {
+                    long currentTime = System.currentTimeMillis();
+                    if (currentTime - lastRestartMsgTime > 10000) { // A cada 10 segundos
+                        sendMessage("Aguardando fim do reinício do servidor...");
+                        lastRestartMsgTime = currentTime;
+                    }
+                    cooldownTicks = 20; // Tentar de novo em 1 segundo
+                } else {
+                    if (config.reconnectEnabled) {
+                        executeReconnectCommand(client);
+                    }
+                    sendHome(client);
+                    cooldownTicks = 40; // 2 segundos
                 }
-                sendHome(client);
-                cooldownTicks = 40; // 2 segundos
             }
 
             setLastPosition(x, y, z);
@@ -556,6 +607,27 @@ public final class AutoHomeClient implements ClientModInitializer {
 
         client.player.networkHandler.sendChatCommand(command.startsWith("/") ? command.substring(1) : command);
         sendMessage("Retorno automático para: " + command);
+    }
+
+    private static boolean isDuringRestartWindow() {
+        if (config.restartTimes == null || config.restartTimes.isEmpty()) return false;
+        java.time.LocalTime now = java.time.LocalTime.now();
+        for (String timeStr : config.restartTimes) {
+            try {
+                java.time.LocalTime restartTime = java.time.LocalTime.parse(timeStr.trim());
+                java.time.LocalTime endTime = restartTime.plusMinutes(config.restartDelayMinutes);
+                
+                // Lidar com a virada da meia-noite (ex: 23:59 até 00:01)
+                if (endTime.isBefore(restartTime)) {
+                    if (now.isAfter(restartTime) || now.isBefore(endTime)) return true;
+                } else {
+                    if (!now.isBefore(restartTime) && now.isBefore(endTime)) return true;
+                }
+            } catch (Exception e) {
+                // Ignore formato inválido silenciosamente
+            }
+        }
+        return false;
     }
 
     static boolean shouldTriggerReconnect(double distanceSquared, double thresholdSquared, int cooldownTicks, boolean enabled) {
