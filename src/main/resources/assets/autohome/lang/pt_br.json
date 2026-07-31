@@ -1,5 +1,6 @@
 {
   "key.category.autohome": "AutoHome",
   "key.autohome.toggle": "Ativar/Desativar AutoHome",
-  "key.autohome.togglehud": "Mostrar/Ocultar HUD"
+  "key.autohome.togglehud": "Mostrar/Ocultar HUD",
+  "key.autohome.togglereconnect": "Ativar/Desativar Reconnect"
 }

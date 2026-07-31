@@ -17,10 +17,16 @@ public final class AutoHomeConfig {
     public String homeName = "casa";
     public boolean hudEnabled = true;
     public boolean hudVisible = true;
-    public int hudX = 5;
+    public int hudX = 790;
     public int hudY = 35;
     public double hudScale = 1.0;
-    public double hudOpacity = 0.85;
+    public double hudOpacity = 0.3;
+    public boolean reconnectEnabled = true;
+    public String reconnectCommand = "/server sharkcraft";
+    public double lobbyX = -41.0;
+    public double lobbyY = 48.0;
+    public double lobbyZ = 0.0;
+    public double lobbyTolerance = 4.0;
 
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
@@ -58,8 +64,11 @@ public final class AutoHomeConfig {
             homeName = "casa";
         }
         homeName = homeName.trim();
+        if (hudX == 5) {
+            hudX = 790;
+        }
         if (hudX < 0) {
-            hudX = 5;
+            hudX = 790;
         }
         if (hudY < 0) {
             hudY = 5;
@@ -67,8 +76,27 @@ public final class AutoHomeConfig {
         if (!Double.isFinite(hudScale) || hudScale < 0.5) {
             hudScale = 1.0;
         }
+        if (Double.isFinite(hudOpacity) && Math.abs(hudOpacity - 0.85) < 0.001) {
+            hudOpacity = 0.3;
+        }
         if (!Double.isFinite(hudOpacity) || hudOpacity <= 0.0 || hudOpacity > 1.0) {
-            hudOpacity = 0.85;
+            hudOpacity = 0.3;
+        }
+        if (reconnectCommand == null || reconnectCommand.isBlank()) {
+            reconnectCommand = "/server sharkcraft";
+        }
+        reconnectCommand = reconnectCommand.trim();
+        if (!Double.isFinite(lobbyX)) {
+            lobbyX = -41.0;
+        }
+        if (!Double.isFinite(lobbyY)) {
+            lobbyY = 48.0;
+        }
+        if (!Double.isFinite(lobbyZ)) {
+            lobbyZ = 0.0;
+        }
+        if (!Double.isFinite(lobbyTolerance) || lobbyTolerance < 1.0) {
+            lobbyTolerance = 4.0;
         }
     }
 }
