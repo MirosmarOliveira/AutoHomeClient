@@ -216,13 +216,42 @@ public final class AutoHomeClient implements ClientModInitializer {
                 return;
             }
 
-            drawContext.drawTextWithShadow(
-                    client.textRenderer,
-                    Text.literal(getHudText()),
-                    config.hudX,
-                    config.hudY,
-                    0xFFFFFF
-            );
+            // Build HUD lines with simple styling
+            String status = config.enabled ? "ATIVADO" : "DESATIVADO";
+            int statusColor = config.enabled ? 0xFF22C55E : 0xFFEF4444; // green / red
+
+            Text header = Text.literal("AutoHome").copy().setStyle(Style.EMPTY.withColor(0xFF60A5FA));
+            Text homeLine = Text.literal("Home: " + config.homeName).copy().setStyle(Style.EMPTY.withColor(0xFF34D399));
+            Text statusLine = Text.literal("Status: " + status).copy().setStyle(Style.EMPTY.withColor(statusColor));
+            Text limitLine = Text.literal("Limite: " + format(config.teleportDistance) + " blocos").copy().setStyle(Style.EMPTY.withColor(0xFFE6E6E6));
+
+            int padding = 6;
+            int spacing = 2;
+            int headerHeight = client.textRenderer.fontHeight;
+            int lineHeight = client.textRenderer.fontHeight;
+
+            int contentWidth = Math.max(Math.max(client.textRenderer.getWidth(header), client.textRenderer.getWidth(homeLine)), Math.max(client.textRenderer.getWidth(statusLine), client.textRenderer.getWidth(limitLine)));
+            int boxW = contentWidth + padding * 2 + 8;
+            int boxH = headerHeight + spacing + 3 * lineHeight + padding * 2;
+
+            int x = config.hudX;
+            int y = config.hudY;
+
+            // semi-transparent background
+            drawContext.fill(x, y, x + boxW, y + boxH, 0x88000000);
+            // left accent bar
+            drawContext.fill(x, y, x + 5, y + boxH, 0xFF60A5FA);
+
+            int tx = x + padding + 6;
+            int ty = y + padding;
+
+            drawContext.drawTextWithShadow(client.textRenderer, header, tx, ty, 0xFFFFFFFF);
+            ty += headerHeight + spacing;
+            drawContext.drawTextWithShadow(client.textRenderer, homeLine, tx, ty, 0xFF34D399);
+            ty += lineHeight + spacing;
+            drawContext.drawTextWithShadow(client.textRenderer, statusLine, tx, ty, statusColor);
+            ty += lineHeight + spacing;
+            drawContext.drawTextWithShadow(client.textRenderer, limitLine, tx, ty, 0xFFE6E6E6);
         });
     }
 
