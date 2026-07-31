@@ -7,6 +7,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public final class AutoHomeConfig {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("autohome.json");
@@ -27,6 +30,21 @@ public final class AutoHomeConfig {
     public double lobbyY = 48.0;
     public double lobbyZ = 0.0;
     public double lobbyTolerance = 4.0;
+
+    // ── Licença ────────────────────────────────────────────────────────────
+    /** Chave de licença fornecida pelo autor após confirmação de pagamento. */
+    public String licenseKey = "";
+    /** URL base da API de licenças. */
+    public String apiUrl = "http://localhost:8080";
+    /**
+     * Shared secret compartilhado entre o mod e a API (header X-AH-Token).
+     * Nunca é logado. Troque para o valor de producao quando necessario.
+     */
+    public String clientSecret = "ah-dev-secret-change-me-in-production";
+
+    // ── Prevenção de Kick no Reinício ──────────────────────────────────────
+    public List<String> restartTimes = new ArrayList<>(Arrays.asList("05:00", "17:00"));
+    public int restartDelayMinutes = 2;
 
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
@@ -97,6 +115,23 @@ public final class AutoHomeConfig {
         }
         if (!Double.isFinite(lobbyTolerance) || lobbyTolerance < 1.0) {
             lobbyTolerance = 4.0;
+        }
+        if (licenseKey == null) {
+            licenseKey = "";
+        }
+        licenseKey = licenseKey.trim();
+        if (apiUrl == null || apiUrl.isBlank()) {
+            apiUrl = "http://localhost:8080";
+        }
+        apiUrl = apiUrl.trim();
+        if (clientSecret == null || clientSecret.isBlank()) {
+            clientSecret = "ah-dev-secret-change-me-in-production";
+        }
+        if (restartTimes == null) {
+            restartTimes = new ArrayList<>(Arrays.asList("05:00", "17:00"));
+        }
+        if (restartDelayMinutes < 1) {
+            restartDelayMinutes = 2;
         }
     }
 }

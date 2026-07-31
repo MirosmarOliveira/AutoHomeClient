@@ -1,5 +1,7 @@
 package br.com.mirosmaroliveira.autohome;
 
+import br.com.mirosmaroliveira.autohome.license.LicenseManager;
+import br.com.mirosmaroliveira.autohome.license.LicenseStatus;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -9,12 +11,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Style;
@@ -35,6 +36,7 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static double lastZ;
     private static boolean haveLastPosition;
     private static int cooldownTicks;
+    private static long lastRestartMsgTime = 0;
     private static final double DEFAULT_LOBBY_X = -41.0;
     private static final double DEFAULT_LOBBY_Y = 48.0;
     private static final double DEFAULT_LOBBY_Z = 0.0;
@@ -65,6 +67,7 @@ public final class AutoHomeClient implements ClientModInitializer {
                 KeyBinding.Category.MISC
         ));
 
+        registerServerEvents();
         registerCommands();
         registerTick();
         registerHud();
@@ -72,12 +75,30 @@ public final class AutoHomeClient implements ClientModInitializer {
         System.out.println("[AutoHome] carregado. Autor: Mirosmar Oliveira");
     }
 
+    // ── Eventos de conexão — dispara validação de licença ────────────────────
+
+    private static void registerServerEvents() {
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            // Ao entrar num servidor, valida a licença contra a API
+            LicenseManager.onServerJoin(client, config);
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            // Cancela heartbeats e limpa estado
+            LicenseManager.onServerLeave();
+            haveLastPosition = false;
+            cooldownTicks = 0;
+        });
+    }
+
+    // ── Comandos ─────────────────────────────────────────────────────────────
+
     private static void registerCommands() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(
                     ClientCommandManager.literal("autohome")
                             .executes(context -> {
-                                sendMessage("Use /autohome status, /autohome distance <blocos> ou /autohome hud <opcao>");
+                                sendMessage("Use /autohome status, /autohome distance <blocos>, /autohome license, ou /autohome hud <opcao>");
                                 return 1;
                             })
                             .then(ClientCommandManager.literal("status")
@@ -177,6 +198,57 @@ public final class AutoHomeClient implements ClientModInitializer {
                                                 sendMessage("Coordenadas do lobby restauradas para o padrão.");
                                                 return 1;
                                             })))
+                            // ── Comandos de Licença ──────────────────────────────────
+                            .then(ClientCommandManager.literal("license")
+                                    .executes(context -> {
+                                        String statusStr = LicenseManager.getStatus().name();
+                                        String timeLeft = LicenseManager.formatTimeRemaining();
+                                        String keyPreview = config.licenseKey.isBlank()
+                                                ? "nenhuma"
+                                                : config.licenseKey.substring(0, Math.min(8, config.licenseKey.length())) + "****";
+                                        sendMessage("Licença: " + keyPreview + " | Status: " + statusStr + " | Restante: " + timeLeft);
+                                        return 1;
+                                    })
+                                    .then(ClientCommandManager.literal("set")
+                                            .then(ClientCommandManager.argument("key", StringArgumentType.greedyString())
+                                                    .executes(context -> {
+                                                        String key = StringArgumentType.getString(context, "key").trim();
+                                                        if (key.isBlank()) {
+                                                            sendMessage("Uso: /autohome license set <chave>");
+                                                            return 1;
+                                                        }
+                                                        config.licenseKey = key;
+                                                        config.save();
+                                                        // Mostra apenas os primeiros 8 chars
+                                                        String preview = key.substring(0, Math.min(8, key.length())) + "****";
+                                                        sendMessage("✅ Licença configurada: " + preview + ". Reconecte para validar.");
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("status")
+                                            .executes(context -> {
+                                                String statusStr = LicenseManager.getStatus().name();
+                                                String timeLeft = LicenseManager.formatTimeRemaining();
+                                                sendMessage("Status: " + statusStr + " | Tempo restante: " + timeLeft);
+                                                return 1;
+                                            })))
+                            // ── Comando de URL da API ────────────────────────────────
+                            .then(ClientCommandManager.literal("api")
+                                    .executes(context -> {
+                                        sendMessage("API URL atual: " + config.apiUrl);
+                                        return 1;
+                                    })
+                                    .then(ClientCommandManager.argument("url", StringArgumentType.greedyString())
+                                            .executes(context -> {
+                                                String url = StringArgumentType.getString(context, "url").trim();
+                                                if (url.isBlank()) {
+                                                    sendMessage("API URL atual: " + config.apiUrl);
+                                                    return 1;
+                                                }
+                                                config.apiUrl = url;
+                                                config.save();
+                                                sendMessage("API URL configurada para: " + url);
+                                                return 1;
+                                            })))
                             .then(ClientCommandManager.literal("hud")
                                     .then(ClientCommandManager.literal("toggle")
                                             .executes(context -> {
@@ -244,9 +316,69 @@ public final class AutoHomeClient implements ClientModInitializer {
                                                         sendMessage(String.format(java.util.Locale.US, "HUD opacidade ajustada para %.2f.", a));
                                                         return 1;
                                                     }))))
+                            // ── Comando para ver UUID ─────────────────────────────────
+                            .then(ClientCommandManager.literal("uuid")
+                                    .executes(context -> {
+                                        MinecraftClient c = MinecraftClient.getInstance();
+                                        if (c.getSession() != null) {
+                                            sendMessage("Seu Minecraft UUID: " + c.getSession().getUuidOrNull());
+                                            sendMessage("Seu Minecraft Name: " + c.getSession().getUsername());
+                                        } else {
+                                            sendMessage("Não foi possível recuperar a sessão do Minecraft.");
+                                        }
+                                        return 1;
+                                    }))
+                            // ── Comandos de Restart ──────────────────────────────────
+                            .then(ClientCommandManager.literal("restart")
+                                    .then(ClientCommandManager.literal("list")
+                                            .executes(context -> {
+                                                sendMessage("Horários de reinício: " + String.join(", ", config.restartTimes) + " (Atraso: " + config.restartDelayMinutes + " min)");
+                                                return 1;
+                                            }))
+                                    .then(ClientCommandManager.literal("delay")
+                                            .then(ClientCommandManager.argument("minutes", IntegerArgumentType.integer(1, 60))
+                                                    .executes(context -> {
+                                                        int min = IntegerArgumentType.getInteger(context, "minutes");
+                                                        config.restartDelayMinutes = min;
+                                                        config.save();
+                                                        sendMessage("Atraso pós-reinício ajustado para " + min + " minutos.");
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("add")
+                                            .then(ClientCommandManager.argument("time", StringArgumentType.word())
+                                                    .executes(context -> {
+                                                        String time = StringArgumentType.getString(context, "time");
+                                                        try {
+                                                            java.time.LocalTime.parse(time);
+                                                            if (!config.restartTimes.contains(time)) {
+                                                                config.restartTimes.add(time);
+                                                                config.save();
+                                                                sendMessage("Horário " + time + " adicionado.");
+                                                            } else {
+                                                                sendMessage("Horário " + time + " já existe.");
+                                                            }
+                                                        } catch (Exception e) {
+                                                            sendMessage("Formato inválido. Use HH:mm (ex: 05:00).");
+                                                        }
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("remove")
+                                            .then(ClientCommandManager.argument("time", StringArgumentType.word())
+                                                    .executes(context -> {
+                                                        String time = StringArgumentType.getString(context, "time");
+                                                        if (config.restartTimes.remove(time)) {
+                                                            config.save();
+                                                            sendMessage("Horário " + time + " removido.");
+                                                        } else {
+                                                            sendMessage("Horário " + time + " não encontrado.");
+                                                        }
+                                                        return 1;
+                                                    }))))
             );
         });
     }
+
+    // ── Tick — bloqueado quando licença inválida ─────────────────────────────
 
     private static void registerTick() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -265,6 +397,12 @@ public final class AutoHomeClient implements ClientModInitializer {
             if (client.player == null || client.world == null) {
                 haveLastPosition = false;
                 cooldownTicks = 0;
+                return;
+            }
+
+            // ── Licença inválida → mod não opera ─────────────────────────
+            if (!LicenseManager.isValid()) {
+                setLastPosition(client.player.getX(), client.player.getY(), client.player.getZ());
                 return;
             }
 
@@ -294,25 +432,31 @@ public final class AutoHomeClient implements ClientModInitializer {
 
             // Uma mudança maior que o limite é considerada teleporte.
             // A referência é atualizada a cada tick, permitindo andar normalmente.
-            if (shouldTriggerReconnect(distanceSquared, thresholdSquared, cooldownTicks, config.enabled)) {
-                if (config.reconnectEnabled) {
-                    executeReconnectCommand(client);
-                }
-                sendHome(client);
-                cooldownTicks = 40; // 2 segundos
-            }
+            boolean triggeredReconnect = shouldTriggerReconnect(distanceSquared, thresholdSquared, cooldownTicks, config.enabled);
+            boolean triggeredLobby = !triggeredReconnect && shouldTriggerLobbyReconnect(x, y, z, cooldownTicks, config.enabled);
 
-            if (shouldTriggerLobbyReconnect(x, y, z, cooldownTicks, config.enabled)) {
-                if (config.reconnectEnabled) {
-                    executeReconnectCommand(client);
+            if (triggeredReconnect || triggeredLobby) {
+                if (isDuringRestartWindow()) {
+                    long currentTime = System.currentTimeMillis();
+                    if (currentTime - lastRestartMsgTime > 10000) { // A cada 10 segundos
+                        sendMessage("Aguardando fim do reinício do servidor...");
+                        lastRestartMsgTime = currentTime;
+                    }
+                    cooldownTicks = 20; // Tentar de novo em 1 segundo
+                } else {
+                    if (config.reconnectEnabled) {
+                        executeReconnectCommand(client);
+                    }
+                    sendHome(client);
+                    cooldownTicks = 40; // 2 segundos
                 }
-                sendHome(client);
-                cooldownTicks = 40; // 2 segundos
             }
 
             setLastPosition(x, y, z);
         });
     }
+
+    // ── HUD — agora inclui status da licença e tempo restante ────────────────
 
     private static void registerHud() {
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
@@ -332,8 +476,16 @@ public final class AutoHomeClient implements ClientModInitializer {
             String reconnectStatus = config.reconnectEnabled ? "ATIVADO" : "DESATIVADO";
             int reconnectColor = config.reconnectEnabled ? 0xFF22C55E : 0xFFEF4444; // green / red
 
+            // ── Licença: status e tempo restante ────────────────────────
+            boolean licenseValid = LicenseManager.isValid();
+            String licStatusStr = formatLicenseStatusForHud(LicenseManager.getStatus());
+            int licStatusColor = licenseValid ? 0xFF22C55E : 0xFFEF4444;
+            String timeRemainingStr = LicenseManager.formatTimeRemaining();
+
             Text header = Text.literal("🏠 AutoHome 🏠").copy().setStyle(Style.EMPTY.withColor(0xFF60A5FA));
             Text authorLine = Text.literal("Criado por Mirosmar Oliveira").copy().setStyle(Style.EMPTY.withColor(0xFF94A3B8));
+            Text licenseLine = Text.literal("Licença: " + licStatusStr).copy().setStyle(Style.EMPTY.withColor(licStatusColor));
+            Text timeLine = Text.literal("Duração: " + timeRemainingStr).copy().setStyle(Style.EMPTY.withColor(0xFFFBBF24));
             Text homeLine = Text.literal("Home: " + config.homeName).copy().setStyle(Style.EMPTY.withColor(0xFF93C5FD));
             Text statusLine = Text.literal("Status: " + status).copy().setStyle(Style.EMPTY.withColor(statusColor));
             Text reconnectLine = Text.literal("Reconnect: " + reconnectStatus).copy().setStyle(Style.EMPTY.withColor(reconnectColor));
@@ -345,18 +497,20 @@ public final class AutoHomeClient implements ClientModInitializer {
             int headerHeight = client.textRenderer.fontHeight;
             int lineHeight = client.textRenderer.fontHeight;
 
-            int contentWidth = Math.max(
-                    Math.max(
-                            Math.max(client.textRenderer.getWidth(header), client.textRenderer.getWidth(homeLine)),
-                            Math.max(
-                                    Math.max(client.textRenderer.getWidth(statusLine), client.textRenderer.getWidth(reconnectLine)),
-                                    client.textRenderer.getWidth(limitLine)
-                            )
-                    ),
-                    Math.max(client.textRenderer.getWidth(hintLine), client.textRenderer.getWidth(authorLine))
-            );
+            // Calcular a largura de todas as linhas (incluindo as novas de licença)
+            int contentWidth = client.textRenderer.getWidth(header);
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(authorLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(licenseLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(timeLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(homeLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(statusLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(reconnectLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(limitLine));
+            contentWidth = Math.max(contentWidth, client.textRenderer.getWidth(hintLine));
+
             int boxW = contentWidth + padding * 2 + 10;
-            int boxH = headerHeight + spacing + 5 * lineHeight + padding * 2 + (lineHeight / 2);
+            int numLines = 9;
+            int boxH = headerHeight + spacing + (numLines) * lineHeight + padding * 2 + (lineHeight / 2);
 
             int x = config.hudX;
             int y = config.hudY;
@@ -393,7 +547,11 @@ public final class AutoHomeClient implements ClientModInitializer {
             // Draw background, inner panel, accent bar and border at scaled size
             drawContext.fill(x, y, x + boxWs, y + boxHs, bgColor);
             drawContext.fill(x + 1, y + 1, x + boxWs - 1, y + boxHs - 1, innerColor);
-            drawContext.fill(x + 1, y + (int)Math.ceil(4 * scale), x + (int)Math.ceil(6 * scale), y + boxHs - (int)Math.ceil(4 * scale), accentColor);
+
+            // Accent bar — green if license valid, red if not
+            int accentBarColor = licenseValid ? ((alpha << 24) | 0x22C55E) : ((alpha << 24) | 0xEF4444);
+            drawContext.fill(x + 1, y + (int)Math.ceil(4 * scale), x + (int)Math.ceil(6 * scale), y + boxHs - (int)Math.ceil(4 * scale), accentBarColor);
+
             drawContext.fill(x, y, x + boxWs, y + 1, borderColor);
             drawContext.fill(x, y + boxHs - 1, x + boxWs, y + boxHs, borderColor);
             drawContext.fill(x, y, x + 1, y + boxHs, borderColor);
@@ -407,6 +565,13 @@ public final class AutoHomeClient implements ClientModInitializer {
             tyi += (int)Math.round(headerHeight * scale) + (int)Math.round(spacing * scale);
             drawContext.drawTextWithShadow(client.textRenderer, authorLine, txi, tyi, 0xFF94A3B8);
             tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
+
+            // Licença
+            drawContext.drawTextWithShadow(client.textRenderer, licenseLine, txi, tyi, licStatusColor);
+            tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
+            drawContext.drawTextWithShadow(client.textRenderer, timeLine, txi, tyi, 0xFFFBBF24);
+            tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
+
             drawContext.drawTextWithShadow(client.textRenderer, homeLine, txi, tyi, 0xFFBFDBFE);
             tyi += (int)Math.round(lineHeight * scale) + (int)Math.round(spacing * scale);
             drawContext.drawTextWithShadow(client.textRenderer, statusLine, txi, tyi, statusColor);
@@ -418,6 +583,8 @@ public final class AutoHomeClient implements ClientModInitializer {
             drawContext.drawTextWithShadow(client.textRenderer, hintLine, txi, tyi, 0xFF94A3B8);
         });
     }
+
+    // ── Helpers existentes (preservados) ─────────────────────────────────────
 
     private static void sendHome(MinecraftClient client) {
         if (client.player == null) return;
@@ -441,6 +608,27 @@ public final class AutoHomeClient implements ClientModInitializer {
 
         client.player.networkHandler.sendChatCommand(command.startsWith("/") ? command.substring(1) : command);
         sendMessage("Retorno automático para: " + command);
+    }
+
+    private static boolean isDuringRestartWindow() {
+        if (config.restartTimes == null || config.restartTimes.isEmpty()) return false;
+        java.time.LocalTime now = java.time.LocalTime.now();
+        for (String timeStr : config.restartTimes) {
+            try {
+                java.time.LocalTime restartTime = java.time.LocalTime.parse(timeStr.trim());
+                java.time.LocalTime endTime = restartTime.plusMinutes(config.restartDelayMinutes);
+                
+                // Lidar com a virada da meia-noite (ex: 23:59 até 00:01)
+                if (endTime.isBefore(restartTime)) {
+                    if (now.isAfter(restartTime) || now.isBefore(endTime)) return true;
+                } else {
+                    if (!now.isBefore(restartTime) && now.isBefore(endTime)) return true;
+                }
+            } catch (Exception e) {
+                // Ignore formato inválido silenciosamente
+            }
+        }
+        return false;
     }
 
     static boolean shouldTriggerReconnect(double distanceSquared, double thresholdSquared, int cooldownTicks, boolean enabled) {
@@ -529,6 +717,19 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static String getHudText() {
         return "[AutoHome] " + (config.enabled ? "ATIVADO" : "DESATIVADO")
                 + " | Home: /home " + config.homeName;
+    }
+
+    private static String formatLicenseStatusForHud(LicenseStatus status) {
+        return switch (status) {
+            case ACTIVE -> "ativa";
+            case EXPIRED -> "expirada";
+            case REVOKED -> "revogada";
+            case SUSPENDED -> "suspensa";
+            case ACCOUNT_MISMATCH -> "conta diferente";
+            case INVALID -> "inválida";
+            case PENDING -> "pendente";
+            default -> "desconhecida";
+        };
     }
 
     private static String format(double value) {

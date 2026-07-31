@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "teleportDistance": 20.0,
+  "homeName": "farm",
+  "hudEnabled": true,
+  "hudVisible": true,
+  "hudX": 325,
+  "hudY": 35,
+  "hudScale": 1.0,
+  "hudOpacity": 1.0
+}
