@@ -1,19 +1,22 @@
 package br.com.mirosmaroliveira.autohome;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.HoverEvent;
-import net.minecraft.text.Text;
 import net.minecraft.text.Style;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 public final class AutoHomeClient implements ClientModInitializer {
@@ -22,6 +25,7 @@ public final class AutoHomeClient implements ClientModInitializer {
 
     private static AutoHomeConfig config;
     private static KeyBinding toggleKey;
+    private static KeyBinding toggleHudKey;
 
     private static double lastX;
     private static double lastY;
@@ -40,8 +44,16 @@ public final class AutoHomeClient implements ClientModInitializer {
                 KeyBinding.Category.MISC
         ));
 
+        toggleHudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.autohome.togglehud",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_H,
+                KeyBinding.Category.MISC
+        ));
+
         registerCommands();
         registerTick();
+        registerHud();
 
         System.out.println("[AutoHome] carregado. Autor: Mirosmar Oliveira");
     }
@@ -49,29 +61,31 @@ public final class AutoHomeClient implements ClientModInitializer {
     private static void registerCommands() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(
-                    ClientCommandManager.literal("status")
+                    ClientCommandManager.literal("autohome")
                             .executes(context -> {
-                                toggle();
+                                sendMessage("Use /autohome status, /autohome distance <blocos> ou /autohome hud <opcao>");
                                 return 1;
                             })
-            );
-
-            dispatcher.register(
-                    ClientCommandManager.literal("autohome")
-                            .then(ClientCommandManager.argument("home", StringArgumentType.word())
+                            .then(ClientCommandManager.literal("status")
                                     .executes(context -> {
-                                        String home = StringArgumentType.getString(context, "home").trim();
-
-                                        if (home.isBlank()) {
-                                            home = "casa";
-                                        }
-
-                                        config.homeName = home;
-                                        config.save();
-
-                                        sendMessage("Home definida para: /home " + config.homeName);
+                                        toggle();
                                         return 1;
                                     }))
+                            .then(ClientCommandManager.literal("home")
+                                    .then(ClientCommandManager.argument("home", StringArgumentType.word())
+                                            .executes(context -> {
+                                                String home = StringArgumentType.getString(context, "home").trim();
+
+                                                if (home.isBlank()) {
+                                                    home = "casa";
+                                                }
+
+                                                config.homeName = home;
+                                                config.save();
+
+                                                sendMessage("Home definida para: /home " + config.homeName);
+                                                return 1;
+                                            })))
                             .then(ClientCommandManager.literal("distance")
                                     .then(ClientCommandManager.argument(
                                                     "blocks",
@@ -89,6 +103,53 @@ public final class AutoHomeClient implements ClientModInitializer {
                                                 ));
                                                 return 1;
                                             })))
+                            .then(ClientCommandManager.literal("hud")
+                                    .then(ClientCommandManager.literal("toggle")
+                                            .executes(context -> {
+                                                toggleHudVisibility();
+                                                return 1;
+                                            }))
+                                    .then(ClientCommandManager.literal("show")
+                                            .executes(context -> {
+                                                config.hudVisible = true;
+                                                config.save();
+                                                sendMessage("HUD visível.");
+                                                return 1;
+                                            }))
+                                    .then(ClientCommandManager.literal("hide")
+                                            .executes(context -> {
+                                                config.hudVisible = false;
+                                                config.save();
+                                                sendMessage("HUD oculto.");
+                                                return 1;
+                                            }))
+                                    .then(ClientCommandManager.literal("x")
+                                            .then(ClientCommandManager.argument("x", IntegerArgumentType.integer())
+                                                    .executes(context -> {
+                                                        int x = IntegerArgumentType.getInteger(context, "x");
+                                                        config.hudX = x;
+                                                        config.save();
+                                                        sendMessage("Posição X do HUD ajustada para " + x + ".");
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("y")
+                                            .then(ClientCommandManager.argument("y", IntegerArgumentType.integer())
+                                                    .executes(context -> {
+                                                        int y = IntegerArgumentType.getInteger(context, "y");
+                                                        config.hudY = y;
+                                                        config.save();
+                                                        sendMessage("Posição Y do HUD ajustada para " + y + ".");
+                                                        return 1;
+                                                    })))
+                                    .then(ClientCommandManager.literal("reset")
+                                            .executes(context -> {
+                                                config.hudX = 5;
+                                                config.hudY = 5;
+                                                config.hudVisible = true;
+                                                config.save();
+                                                sendMessage("HUD restaurado para a posição padrão.");
+                                                return 1;
+                                            })))
             );
         });
     }
@@ -97,6 +158,10 @@ public final class AutoHomeClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleKey.wasPressed()) {
                 toggle();
+            }
+
+            while (toggleHudKey.wasPressed()) {
+                toggleHudVisibility();
             }
 
             if (client.player == null || client.world == null) {
@@ -140,6 +205,27 @@ public final class AutoHomeClient implements ClientModInitializer {
         });
     }
 
+    private static void registerHud() {
+        HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
+            if (!config.hudEnabled || !config.hudVisible) {
+                return;
+            }
+
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.player == null || client.textRenderer == null) {
+                return;
+            }
+
+            drawContext.drawTextWithShadow(
+                    client.textRenderer,
+                    Text.literal(getHudText()),
+                    config.hudX,
+                    config.hudY,
+                    0xFFFFFF
+            );
+        });
+    }
+
     private static void sendHome(MinecraftClient client) {
         if (client.player == null) return;
 
@@ -169,15 +255,17 @@ public final class AutoHomeClient implements ClientModInitializer {
         }
     }
 
+    private static void toggleHudVisibility() {
+        config.hudVisible = !config.hudVisible;
+        config.save();
+        sendMessage(config.hudVisible ? "HUD visível." : "HUD oculto.");
+    }
+
     private static void sendStatusMessage() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null) return;
 
-        Text message = Text.literal(
-                "[AutoHome] " + (config.enabled ? "ATIVADO" : "DESATIVADO")
-                        + " | Home: /home " + config.homeName
-                        + " | Limite: " + format(config.teleportDistance) + " blocos"
-        );
+        Text message = Text.literal(getHudText() + " | Limite: " + format(config.teleportDistance) + " blocos");
 
         Text link = Text.literal(" [Meu site]")
                 .copy()
@@ -193,6 +281,11 @@ public final class AutoHomeClient implements ClientModInitializer {
         if (client.player != null) {
             client.player.sendMessage(Text.literal("[AutoHome] " + text), false);
         }
+    }
+
+    private static String getHudText() {
+        return "[AutoHome] " + (config.enabled ? "ATIVADO" : "DESATIVADO")
+                + " | Home: /home " + config.homeName;
     }
 
     private static String format(double value) {

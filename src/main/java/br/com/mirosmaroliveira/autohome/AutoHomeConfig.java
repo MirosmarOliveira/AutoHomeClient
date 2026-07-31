@@ -15,6 +15,10 @@ public final class AutoHomeConfig {
     public boolean enabled = true;
     public double teleportDistance = 20.0;
     public String homeName = "casa";
+    public boolean hudEnabled = true;
+    public boolean hudVisible = true;
+    public int hudX = 5;
+    public int hudY = 5;
 
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
@@ -52,5 +56,11 @@ public final class AutoHomeConfig {
             homeName = "casa";
         }
         homeName = homeName.trim();
+        if (hudX < 0) {
+            hudX = 5;
+        }
+        if (hudY < 0) {
+            hudY = 5;
+        }
     }
 }

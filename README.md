@@ -27,11 +27,16 @@ O AutoHome foi criado para ajudar jogadores que usam um comando de home em servi
 | Comando | Função |
 | --- | --- |
 | `F6` | Ativa ou desativa o mod. |
-| `/status` | Alterna o estado do AutoHome e mostra o status atual. |
+| `/autohome status` | Alterna o estado do AutoHome e mostra o status atual. |
 | `/autohome` | Exibe o menu de uso do comando. |
-| `/autohome <nome>` | Define o nome da home a ser usada. Exemplo: `/autohome casa`. |
+| `/autohome home <nome>` | Define o nome da home a ser usada. Exemplo: `/autohome home casa`. |
 | `/autohome distance <blocos>` | Define o limite de teleporte em blocos. Exemplo: `/autohome distance 20`. |
-| `/autohome status` | Mostra o estado atual do mod de forma explícita. |
+| `/autohome hud toggle` | Mostra ou esconde o HUD na tela. |
+| `/autohome hud show` | Mantém o HUD visível. |
+| `/autohome hud hide` | Esconde o HUD. |
+| `/autohome hud x <valor>` | Ajusta a posição horizontal do HUD. |
+| `/autohome hud y <valor>` | Ajusta a posição vertical do HUD. |
+| `/autohome hud reset` | Restaura a posição padrão do HUD. |
 
 ### Exemplos
 
