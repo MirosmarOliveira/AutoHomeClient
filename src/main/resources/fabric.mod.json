@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "autohome",
+  "version": "${version}",
+  "name": "AutoHome",
+  "description": "Detecta teleporte e executa /home automaticamente.",
+  "authors": [
+    "Mirosmar Oliveira"
+  ],
+  "contact": {
+    "homepage": "https://mirosmaroliveira.github.io/me/"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "br.com.mirosmaroliveira.autohome.AutoHomeClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.10",
+    "fabric-api": ">=0.138.3",
+    "java": ">=21"
+  }
+}

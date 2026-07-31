@@ -1,0 +1,29 @@
+<svg width="1600" height="900" viewBox="0 0 1600 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <circle cx="1280" cy="260" r="220" fill="#FFFFFF" fill-opacity="0.08"/>
+  <circle cx="1320" cy="640" r="300" fill="#60A5FA" fill-opacity="0.18"/>
+  <rect x="140" y="170" width="520" height="520" rx="90" fill="#0F172A" fill-opacity="0.75"/>
+  <rect x="182" y="212" width="436" height="436" rx="72" fill="url(#panel)"/>
+  <path d="M278 422L410 314L542 422V560C542 582.091 524.091 600 502 600H386C363.909 600 346 582.091 346 560V422H278Z" fill="#F8FAFC"/>
+  <path d="M314 422V540H506V422" stroke="#1D4ED8" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M304 416L410 324L516 416" stroke="#1E3A8A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M364 600V510H456V600" stroke="#1E3A8A" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="410" cy="420" r="90" stroke="#F8FAFC" stroke-width="16"/>
+  <path d="M410 342V420L454 454" stroke="#F8FAFC" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="760" y="360" fill="#F8FAFC" font-family="Segoe UI, Arial, sans-serif" font-size="78" font-weight="700">AutoHome</text>
+  <text x="760" y="446" fill="#BFDBFE" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="500">Fabric Mod · Teleporte inteligente · Home automático</text>
+  <rect x="760" y="490" width="280" height="6" rx="3" fill="#60A5FA"/>
+  <rect x="760" y="512" width="180" height="6" rx="3" fill="#93C5FD"/>
+  <rect x="760" y="560" width="420" height="2" fill="#E2E8F0" fill-opacity="0.25"/>
+  <text x="760" y="620" fill="#E2E8F0" font-family="Segoe UI, Arial, sans-serif" font-size="26">Detecta mudanças bruscas de posição e executa /home automaticamente</text>
+  <defs>
+    <linearGradient id="bg" x1="120" y1="80" x2="1480" y2="840" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#020617"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="182" y1="212" x2="618" y2="648" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A"/>
+      <stop offset="1" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+</svg>
