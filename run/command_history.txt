@@ -1,0 +1,9 @@
+/autohome hud x 30
+/autohome hud x 70
+/autohome hud x 250
+/autohome hud x 300
+/autohome hud x 350
+/autohome hud x 340
+/autohome hud x 325
+/autohome home farm
+/autohome hud opacity 1

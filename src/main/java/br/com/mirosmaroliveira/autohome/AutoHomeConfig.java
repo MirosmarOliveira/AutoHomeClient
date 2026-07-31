@@ -28,6 +28,17 @@ public final class AutoHomeConfig {
     public double lobbyZ = 0.0;
     public double lobbyTolerance = 4.0;
 
+    // ── Licença ────────────────────────────────────────────────────────────
+    /** Chave de licença fornecida pelo autor após confirmação de pagamento. */
+    public String licenseKey = "";
+    /** URL base da API de licenças. */
+    public String apiUrl = "http://localhost:8080";
+    /**
+     * Shared secret compartilhado entre o mod e a API (header X-AH-Token).
+     * Nunca é logado. Troque para o valor de producao quando necessario.
+     */
+    public String clientSecret = "ah-dev-secret-change-me-in-production";
+
     public static AutoHomeConfig load() {
         if (!Files.exists(FILE)) {
             AutoHomeConfig config = new AutoHomeConfig();
@@ -97,6 +108,17 @@ public final class AutoHomeConfig {
         }
         if (!Double.isFinite(lobbyTolerance) || lobbyTolerance < 1.0) {
             lobbyTolerance = 4.0;
+        }
+        if (licenseKey == null) {
+            licenseKey = "";
+        }
+        licenseKey = licenseKey.trim();
+        if (apiUrl == null || apiUrl.isBlank()) {
+            apiUrl = "http://localhost:8080";
+        }
+        apiUrl = apiUrl.trim();
+        if (clientSecret == null || clientSecret.isBlank()) {
+            clientSecret = "ah-dev-secret-change-me-in-production";
         }
     }
 }
